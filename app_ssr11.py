@@ -1475,7 +1475,7 @@ def check_rules(excel_file, output_file=None):
 
 # ----------------- Streamlit UI -----------------
 # ----------------- Streamlit UI -----------------
-st.image("TB image2.jpg", width=200)  # TB logo/image
+st.image("TB_image.png", width=200)  # TB logo/image
 st.title("📊 IHRP: TB data verification & indicator calculation")
 
 st.markdown("""
