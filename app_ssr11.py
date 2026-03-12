@@ -718,8 +718,10 @@ def process_tb_register(df, df_dropdown, df_service, df_screen):
     # ---------------- Level ----------------
     df["Level"] = df["Base Code"].apply(lambda x: level_map.get(normalize(x), ""))
 
-    # ---------------- Township TB No+ blank) ----------------
+    # ---------------- Township TB No (blank + duplicate check only if TBDT_1 = 1) ----------------
     tbno_col = find_column(df, "Township TB No")
+    tbdt1_col = find_column(df, "TBDT_1")
+
     if tbno_col:
         df["Township_TB_No_Error"] = df[tbno_col].apply(
             lambda v: "Blank Township TB No" if normalize(v) == "" else ""
@@ -732,16 +734,26 @@ def process_tb_register(df, df_dropdown, df_service, df_screen):
                 suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')
             return str(n) + suffix
 
-        screening_date_col = find_column(df, "Screening date")
-        if screening_date_col:
-            df[screening_date_col] = pd.to_datetime(df[screening_date_col], errors="coerce", dayfirst=True)
-            for tbno, group in df[df.duplicated(subset=[tbno_col], keep=False)].groupby(tbno_col):
-                group = group.sort_values(by=screening_date_col)
+        enrolled_date_col = find_column(df, "Enrolled date")
+
+        # Filter rows where TBDT_1 = 1
+        if tbdt1_col:
+            df_check = df[df[tbdt1_col] == 1]
+        else:
+            df_check = df
+
+        if enrolled_date_col:
+            df[enrolled_date_col] = pd.to_datetime(df[enrolled_date_col], errors="coerce", dayfirst=True)
+
+            dup_rows = df_check[df_check.duplicated(subset=[tbno_col], keep=False)]
+
+            for tbno, group in dup_rows.groupby(tbno_col):
+                group = group.sort_values(by=enrolled_date_col)
                 for i, idx in enumerate(group.index):
                     df.loc[idx, "Duplicate_check"] = f"duplicated({ordinal(i+1)})"
         else:
-            dup = df.duplicated(subset=[tbno_col], keep=False)
-            df.loc[dup, "Duplicate_check"] = "To recheck for duplication"
+            dup = df_check.duplicated(subset=[tbno_col], keep=False)
+            df.loc[dup.index[dup], "Duplicate_check"] = "To recheck for duplication"
 
     # ---------------- Channel_category_screening ----------------
     if not df_screen.empty:
